@@ -1,8 +1,10 @@
 # Fictional publisher alias dictionary. Every organization name here is
-# invented for demonstration and does not describe any real entity.
+# invented for demonstration; it does not describe any real entity.
+# The canonical name is also listed in aliases as an explicit self-match.
 publishers:
   - canonical: "示例市科技创新局（虚构）"
     aliases:
+      - "示例市科技创新局（虚构）"
       - "示例市科创局"
       - "示例市科技创新局"
       - "示例市科学技术创新局"
@@ -10,27 +12,32 @@ publishers:
       - "示例市科技创新局综合处"
   - canonical: "示例省数据发展中心（虚构）"
     aliases:
+      - "示例省数据发展中心（虚构）"
       - "示例省数据中心"
       - "示例省数据发展中心"
       - "示例省数据发展中心数据资源部"
   - canonical: "示例新区产业促进会（虚构）"
     aliases:
+      - "示例新区产业促进会（虚构）"
       - "示例新区产促会"
       - "示例新区产业促进会"
       - "示例新区产业促进会秘书处"
   - canonical: "示例市市场监督管理局（虚构）"
     aliases:
+      - "示例市市场监督管理局（虚构）"
       - "示例市市场监管局"
       - "示例市市场监督管理局"
       - "示例市市场监督管理局办公室"
       - "示例市市场监管"
   - canonical: "示例市统计信息中心（虚构）"
     aliases:
+      - "示例市统计信息中心（虚构）"
       - "示例市统计中心"
       - "示例市统计信息中心"
       - "示例市统计信息中心信息处"
   - canonical: "示例云谷数字技术研究院（虚构）"
     aliases:
+      - "示例云谷数字技术研究院（虚构）"
       - "示例云谷研究院"
       - "示例云谷数字技术研究院"
       - "示例云谷数字技术研究院科研部"

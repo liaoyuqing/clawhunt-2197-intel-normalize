@@ -36,3 +36,34 @@ def test_full_date_roundtrip(year, month, day):
     result = normalize_date(raw, {}, "2030-12-31")
     assert result.date == date(year, month, day)
     assert result.source == "body"
+
+
+
+@settings(max_examples=400, deadline=None)
+@given(
+    day_offset=st.integers(min_value=0, max_value=3650),
+    month=st.integers(min_value=1, max_value=12),
+    day=st.integers(min_value=1, max_value=31),
+)
+def test_any_month_day_inference_bounded_or_manual(day_offset, month, day):
+    """For ANY month-day (incl. 02-29 and the 31st), the result is either a
+    real date <= fetched, or None with need_manual_date=True."""
+    fetched = date(2019, 1, 1) + timedelta(days=day_offset)
+    raw = '%02d-%02d' % (month, day)
+    r = normalize_date(raw, {}, fetched.isoformat())
+    if r.date is not None:
+        assert r.date <= fetched, (raw, fetched, r.date)
+        assert (r.date.month, r.date.day) == (month, day)
+    else:
+        assert r.need_manual_date is True
+
+
+@settings(max_examples=200, deadline=None)
+@given(year=st.integers(min_value=2000, max_value=2030), month=st.integers(min_value=1, max_value=12))
+def test_leap_day_never_invents_nonexistent_date(year, month):
+    """Feb 29 must resolve only to an actual leap year, else need_manual_date."""
+    r = normalize_date('02-29', {}, '%04d-06-01' % year)
+    if r.date is not None:
+        assert (r.date.month, r.date.day) == (2, 29)
+        y = r.date.year
+        assert (y % 4 == 0 and y % 100 != 0) or y % 400 == 0

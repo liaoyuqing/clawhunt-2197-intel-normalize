@@ -131,3 +131,34 @@ def test_url_requires_full_ymd():
     r = normalize_date("", {"url": "https://portal.example.test/11/03/a.html"}, "2026-11-10")
     assert r.date is None
     assert r.need_manual_date is True
+
+
+# Chinese compound numerals: tens + ones must parse correctly (not "二十"->2).
+@pytest.mark.parametrize("raw,expected", [
+    ("十一月二十三日", date(2026, 11, 23)),
+    ("十二月三十一日", date(2025, 12, 31)),
+    ("十月十五日", date(2026, 10, 15)),
+])
+def test_chinese_compound_numerals(raw, expected):
+    r = normalize_date(raw, {}, "2026-12-01")
+    assert r.date == expected, f"{raw}: got {r.date}"
+
+
+# Leap-year 02-29 edge cases:
+# crawl 2024-06-01 (leap) -> 2024-02-29 valid; crawl 2025-06-01 -> falls back to 2024-02-29.
+@pytest.mark.parametrize("fetched,expected", [
+    ("2024-06-01", date(2024, 2, 29)),
+    ("2025-06-01", date(2024, 2, 29)),
+])
+def test_leap_day_resolves_to_real_leap_year(fetched, expected):
+    r = normalize_date("02-29", {}, fetched)
+    assert r.date == expected
+    assert r.date <= date.fromisoformat(fetched)
+
+
+def test_leap_day_non_leap_fallback_marks_need_manual():
+    """crawl 2023-06-01: 2023 and 2022 are both non-leap -> no such date,
+    must return empty + need_manual_date (not a silent wrong date)."""
+    r = normalize_date("02-29", {}, "2023-06-01")
+    assert r.date is None
+    assert r.need_manual_date is True

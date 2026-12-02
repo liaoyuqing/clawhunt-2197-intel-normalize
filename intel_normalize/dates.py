@@ -125,6 +125,13 @@ def _resolve_missing_year(month: int, day: int, fetched: Optional[date]) -> Opti
 
     The inferred date is guaranteed to be <= fetched. If fetched_at is
     unknown the year cannot be inferred and None is returned (never guess).
+
+    Leap-year edge: an impossible month-day such as "02-29" is resolved by
+    trying the crawl year, then the previous year. If neither is a leap year
+    (e.g. crawl 2023-06-01 -> 2023 and 2022 are both non-leap) the date simply
+    does not exist and None is returned. normalize_date then reports
+    need_manual_date=True, so the caller is explicitly told to fix it rather
+    than receiving a silent wrong date.
     """
     if fetched is None:
         return None

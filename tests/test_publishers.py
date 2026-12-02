@@ -86,22 +86,58 @@ def test_department_suffix_keyanbu_matches():
     assert r.publisher_unverified is False
 
 
-def test_loader_tolerates_missing_file():
-    """A missing dictionary file must NOT crash; it yields an empty lookup."""
-    d = load_alias_dict("no_such_file_anywhere.yaml")
-    assert d["lookup"] == {}
+def test_loader_raises_on_missing_file():
+    """A missing dictionary file raises a clear AliasDictError (not silent)."""
+    from intel_normalize.publishers import AliasDictError
+    with pytest.raises(AliasDictError):
+        load_alias_dict("no_such_file_anywhere.yaml")
 
 
-def test_fallback_when_dictionary_empty(monkeypatch):
-    """With an empty dictionary normalize_publisher safely falls back."""
+def test_loader_raises_on_malformed_file(tmp_path):
+    """A malformed YAML raises AliasDictError instead of being swallowed."""
+    from intel_normalize.publishers import AliasDictError
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("publishers: [::not yaml", encoding="utf-8")
+    with pytest.raises(AliasDictError):
+        load_alias_dict(str(bad))
+
+
+def test_alias_dict_loaded_once(monkeypatch):
+    """get_alias_dict must load at most once (module-level cache + lock)."""
     from intel_normalize import publishers as _p
-    monkeypatch.setattr(_p, "_DICT", {"lookup": {}})
-    r = _p.normalize_publisher("示例市科创局", "回退来源")
-    assert r.canonical_name == "回退来源"
-    assert r.publisher_unverified is True
+    calls = {"n": 0}
+    real = _p.load_alias_dict
+    def counting(*a, **k):
+        calls["n"] += 1
+        return real(*a, **k)
+    monkeypatch.setattr(_p, "_CACHE", None)
+    monkeypatch.setattr(_p, "load_alias_dict", counting)
+    d1 = _p.get_alias_dict()
+    d2 = _p.get_alias_dict()
+    assert d1 is d2
+    assert calls["n"] == 1
 
 
 def test_substring_match_is_deterministic():
     """Repeated calls with the same input return the same canonical."""
     outs = {normalize_publisher("据示例市科创局消息", "x").canonical_name for _ in range(5)}
     assert len(outs) == 1
+
+
+CANONICALS = [
+    "示例市科技创新局（虚构）",
+    "示例省数据发展中心（虚构）",
+    "示例新区产业促进会（虚构）",
+    "示例市市场监督管理局（虚构）",
+    "示例市统计信息中心（虚构）",
+    "示例云谷数字技术研究院（虚构）",
+]
+
+
+@pytest.mark.parametrize("canon", CANONICALS)
+def test_canonical_name_matches_itself(canon):
+    """Every canonical name must be a self-match (unverified=False)."""
+    r = normalize_publisher(canon, "任意来源")
+    assert r.canonical_name == canon
+    assert r.publisher_unverified is False
+    assert r.matched_alias == canon

@@ -1,0 +1,4 @@
+# file: E:\AI接单\Clawhunt-3\delivery\work\2197\repo\intel_normalize\publishers.py
+# hypothesis_version: 6.170.27
+
+['NFKC', '\\s+', 'aliases', 'canonical', 'canonicals', 'lookup', 'publishers', 'r', 'resources', 'utf-8', '信息中心', '信息处', '办公室', '发展规划处', '处', '宣传部', '政务公开办', '政务公开办公室', '政策法规处', '数据资源部', '新闻中心', '科研部', '秘书处', '综合办公室', '综合处', '资源部', '运行管理处', '部']
