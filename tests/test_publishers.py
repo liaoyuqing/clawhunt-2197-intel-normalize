@@ -1,4 +1,4 @@
-"""Unit tests for normalize_publisher (15 alias cases + robustness/signature cases)."""
+"""Unit tests for normalize_publisher (15 alias groups + robustness/signature cases)."""
 from __future__ import annotations
 
 import inspect
@@ -138,6 +138,28 @@ def test_alias_lookup_injection_overrides_default():
     custom = {"示例市科创局": "注入标准名"}
     r = normalize_publisher("示例市科创局", "x", alias_lookup=custom)
     assert r.canonical_name == "注入标准名"
+
+
+def test_yaml_matches_default_aliases():
+    """The on-disk YAML and the inlined DEFAULT_ALIASES must not drift."""
+    from intel_normalize.publishers import DEFAULT_ALIASES
+    loaded = load_alias_dict()["lookup"]
+    assert loaded == DEFAULT_ALIASES
+    assert len(loaded) == len(DEFAULT_ALIASES)
+
+
+def test_normalize_publisher_never_reads_file(monkeypatch):
+    """With no injected lookup, normalize_publisher performs zero file I/O."""
+    import builtins
+
+    def boom(*args, **kwargs):
+        raise AssertionError("normalize_publisher opened a file at call time")
+
+    monkeypatch.setattr(builtins, "open", boom)
+    result = normalize_publisher("示例市科创局", "任意来源")
+    assert result.canonical_name == CANON_SCI
+    assert result.publisher_unverified is False
+    assert result.matched_alias == CANON_SCI
 
 
 def test_substring_match_is_deterministic():

@@ -8,12 +8,15 @@ also a self-match alias. On a hit the canonical name is returned with
 publisher_unverified=False. On a miss the function falls back to the supplied
 source name and marks publisher_unverified=True.
 
-The dictionary is loaded once at import time into a read-only mapping
-(types.MappingProxyType), so normalize_publisher has no filesystem or cache
-mutation side effect on first call: it reads a fixed, immutable lookup. The
-alias_lookup argument lets callers inject their own mapping instead of the
-default, which keeps the function pure and testable. A missing or malformed
-dictionary file raises a clear AliasDictError rather than being swallowed.
+The default lookup is inlined as an immutable constant
+(DEFAULT_ALIASES = types.MappingProxyType({...})), so module import performs no
+file I/O and no deserialization; normalize_publisher reads a fixed, immutable
+mapping with no filesystem access and no global mutation. The alias_lookup
+argument lets callers inject their own mapping instead of the default, which
+keeps the function pure and testable. load_alias_dict() is an explicit loader
+for operators who want to swap the dictionary (it is not called at import
+time); a missing or malformed dictionary file raises a clear AliasDictError
+rather than being swallowed.
 
 All example names are fictional. This module is a pure library.
 """
@@ -106,14 +109,47 @@ def load_alias_dict(path: Optional[Path] = None) -> dict:
     return {"lookup": lookup, "canonicals": canonicals}
 
 
-# Immutable default lookup built once at import; normalize_publisher reads this
-# read-only mapping (no per-call I/O, no cache mutation, pure function).
-_ALIASES = types.MappingProxyType(load_alias_dict()["lookup"])
+# Inlined immutable default lookup: the six fictional canonical names and every
+# alias are expanded below as an explicit mapping. Module import therefore does
+# NO file I/O and NO deserialization. load_alias_dict() stays available as an
+# explicit loader for operators who want to swap the dictionary, but it is not
+# called at import time.
+DEFAULT_ALIASES: Mapping[str, str] = types.MappingProxyType(
+    {
+        _norm("示例市科技创新局（虚构）"): "示例市科技创新局（虚构）",
+        _norm("示例市科创局"): "示例市科技创新局（虚构）",
+        _norm("示例市科技创新局"): "示例市科技创新局（虚构）",
+        _norm("示例市科学技术创新局"): "示例市科技创新局（虚构）",
+        _norm("示例市科创局办公室"): "示例市科技创新局（虚构）",
+        _norm("示例市科技创新局综合处"): "示例市科技创新局（虚构）",
+        _norm("示例省数据发展中心（虚构）"): "示例省数据发展中心（虚构）",
+        _norm("示例省数据中心"): "示例省数据发展中心（虚构）",
+        _norm("示例省数据发展中心"): "示例省数据发展中心（虚构）",
+        _norm("示例省数据发展中心数据资源部"): "示例省数据发展中心（虚构）",
+        _norm("示例新区产业促进会（虚构）"): "示例新区产业促进会（虚构）",
+        _norm("示例新区产促会"): "示例新区产业促进会（虚构）",
+        _norm("示例新区产业促进会"): "示例新区产业促进会（虚构）",
+        _norm("示例新区产业促进会秘书处"): "示例新区产业促进会（虚构）",
+        _norm("示例市市场监督管理局（虚构）"): "示例市市场监督管理局（虚构）",
+        _norm("示例市市场监管局"): "示例市市场监督管理局（虚构）",
+        _norm("示例市市场监督管理局"): "示例市市场监督管理局（虚构）",
+        _norm("示例市市场监督管理局办公室"): "示例市市场监督管理局（虚构）",
+        _norm("示例市市场监管"): "示例市市场监督管理局（虚构）",
+        _norm("示例市统计信息中心（虚构）"): "示例市统计信息中心（虚构）",
+        _norm("示例市统计中心"): "示例市统计信息中心（虚构）",
+        _norm("示例市统计信息中心"): "示例市统计信息中心（虚构）",
+        _norm("示例市统计信息中心信息处"): "示例市统计信息中心（虚构）",
+        _norm("示例云谷数字技术研究院（虚构）"): "示例云谷数字技术研究院（虚构）",
+        _norm("示例云谷研究院"): "示例云谷数字技术研究院（虚构）",
+        _norm("示例云谷数字技术研究院"): "示例云谷数字技术研究院（虚构）",
+        _norm("示例云谷数字技术研究院科研部"): "示例云谷数字技术研究院（虚构）",
+    }
+)
 
 
 def get_alias_dict() -> Mapping[str, str]:
-    """Return the shared read-only default alias lookup."""
-    return _ALIASES
+    """Return the shared read-only inlined default alias lookup."""
+    return DEFAULT_ALIASES
 
 
 def _strip_dept(name: str):
@@ -157,7 +193,7 @@ def normalize_publisher(raw, source=None, alias_lookup=None) -> PublisherResult:
 
     Returns PublisherResult(canonical_name, publisher_unverified, matched_alias).
     """
-    lookup = _ALIASES if alias_lookup is None else alias_lookup
+    lookup = DEFAULT_ALIASES if alias_lookup is None else alias_lookup
     raw_norm = _norm(raw)
     canonical = _match(raw_norm, lookup)
     if canonical is not None:

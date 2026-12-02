@@ -8,7 +8,7 @@
 ## 依赖与运行环境
 
 - Python 3.9+（实测 3.11.9）
-- 运行时依赖：`PyYAML>=6.0`（仅 publisher 别名字典解析用）
+- 运行时依赖：`PyYAML>=6.0`（仅显式加载器 `load_alias_dict` 用；默认字典为内联常量，导入期不读文件）
 - 测试依赖：`pytest>=8.0`、`hypothesis>=6.0`
 - 无网络、无数据库、无外部账号；两个函数均为纯函数（同输入必得同输出，不读写全局状态）
 
@@ -24,7 +24,7 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-预期输出末行：`145 passed in ~5s`（见 `docs/checks/pytest-all.log`）。
+预期输出末行：`147 passed in ~11s`（见 `docs/checks/pytest-all.log`）。
 
 ## 目录结构
 
@@ -32,7 +32,7 @@ python -m pytest -q
 intel_normalize/
   __init__.py                    # 导出 DateResult / normalize_date / PublisherResult / normalize_publisher
   dates.py                       # 日期规范化（正文 → meta → URL 三级回退）
-  publishers.py                  # 机构名规范化（YAML 别名字典 + 部门后缀剥离 + 回退）
+  publishers.py                  # 机构名规范化（内联别名字典常量 + 部门后缀剥离 + 回退）
   resources/publisher_aliases.yaml  # 虚构别名字典示例
 tests/
   test_dates.py                  # 46 条核心日期用例 + 中文复合数/闰年/缺失/回退/三元组检查
@@ -95,7 +95,7 @@ docs/checks/                     # 真实测试日志
 | --- | --- | --- | --- |
 | 两个纯函数 | `intel_normalize/dates.py:1`、`intel_normalize/publishers.py:1` | `normalize_date` / `normalize_publisher` | `docs/checks/pytest-all.log` → `145 passed` |
 | YAML 别名字典示例 | `intel_normalize/resources/publisher_aliases.yaml:1-37` | 6 个虚构标准名及别名 | 目录结构/文件存在 |
-| ≥15 条机构用例 | `tests/test_publishers.py:18-34`（P01–P15） | `test_alias_hit[P01..P15]` | `docs/checks/publishers.log` → `34 passed`；`ac-cases.log` → `PUB summary: 15/15 publisher cases passed` |
+| ≥15 条机构用例 | `tests/test_publishers.py:21-37`（HIT_CASES 15 组 P01–P15） | `test_alias_hit[P01..P15]` | `docs/checks/publishers.log` → `36 passed`；`ac-cases.log` → `PUB summary: 15/15 publisher cases passed` |
 | README | 本文件 | 运行与测试方法 | — |
 
 ## 逐条复跑命令与期望输出
@@ -115,11 +115,11 @@ python -m pytest tests/test_dates.py -q -k "missing or need_manual"
 
 # 机构用例
 python -m pytest tests/test_publishers.py -q
-# 期望末行：34 passed
+# 期望末行：36 passed
 
 # 全部测试
 python -m pytest -q
-# 期望末行：145 passed
+# 期望末行：147 passed
 
 # 机器可读 AC 矩阵
 python scripts/ac_matrix.py
@@ -140,7 +140,7 @@ python scripts/reverse_control.py
 
 - `normalize_date` 的 meta/URL 分支使用 `allow_md=False` 与全 `Y-M-D` 正则：meta 只接受绝对时间戳、URL 只接受完整年月日，二者**不参与**缺年份推断，从而保证所有缺年份推断只发生在正文且严格以 `fetched_at` 为上限（AC2）。
 
-- **只读、无缓存副作用**：别名字典在 import 期一次性加载，封装为 `types.MappingProxyType` 只读映射 `_ALIASES`；`normalize_publisher` 每次只读取该固定映射，首次调用无文件 I/O、无缓存突变，保持纯函数。`get_alias_dict()` 返回同一不可变对象；`alias_lookup` 参数允许调用方注入自定义映射。
+- **内联只读常量、导入期零 I/O**：别名字典内联为模块级不可变常量 `DEFAULT_ALIASES = types.MappingProxyType({...})`，模块导入时不读任何文件、不做反序列化；`normalize_publisher` 每次只读取该固定映射，函数体内零 I/O、零全局突变，保持纯函数。`get_alias_dict()` 返回同一不可变对象；`alias_lookup` 参数允许调用方注入自定义映射。
 - **加载失败抛明确异常**：`load_alias_dict` 对文件缺失/格式错误抛 `AliasDictError`（不再静默吞掉）；调用方据此显式失败而非拿到空字典静默回退。
 - **标准名自匹配**：YAML 中每个标准名本身也列入 `aliases`，`load_alias_dict` 同时把标准名写入 lookup，故用标准名原文调用返回自身且 `publisher_unverified=False`。
 - 部门后缀表覆盖 办公室/综合处/秘书处/科研部/数据资源部/信息处 等，剥离后缀后仍可命中标准名。
