@@ -116,3 +116,18 @@ def test_three_tuple_unpacking():
     assert d == date(2026, 11, 3)
     assert isinstance(conf, float)
     assert src == "body"
+
+
+def test_meta_month_day_without_year_does_not_infer():
+    """AC2 hardening: meta is an absolute timestamp; a bare month-day in meta
+    must NOT be year-inferred (it should fall through to need_manual_date)."""
+    r = normalize_date("", {"article:published_time": "11-03"}, "2026-11-10")
+    assert r.date is None
+    assert r.need_manual_date is True
+
+
+def test_url_requires_full_ymd():
+    """AC2 hardening: URL path must carry a full Y-M-D, never a bare month-day."""
+    r = normalize_date("", {"url": "https://portal.example.test/11/03/a.html"}, "2026-11-10")
+    assert r.date is None
+    assert r.need_manual_date is True

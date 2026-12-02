@@ -1,9 +1,12 @@
-"""Unit tests for normalize_publisher. 17 cases."""
+"""Unit tests for normalize_publisher (15 alias cases + robustness/signature cases)."""
 from __future__ import annotations
+
+import inspect
 
 import pytest
 
 from intel_normalize import normalize_publisher
+from intel_normalize.publishers import load_alias_dict
 
 
 CANON_SCI = "示例市科技创新局（虚构）"
@@ -64,3 +67,41 @@ def test_miss_does_not_invent_canonical():
     result = normalize_publisher("完全无关的名字", "来源甲")
     assert result.canonical_name == "来源甲"
     assert result.publisher_unverified is True
+
+
+def test_signature_is_raw_and_source():
+    """The public signature is normalize_publisher(raw, source)."""
+    sig = inspect.signature(normalize_publisher)
+    params = list(sig.parameters)
+    assert params[0] == "raw"
+    assert params[1] == "source"
+    # Positional call must work exactly as (raw, source).
+    assert normalize_publisher("示例市科创局", "任意来源").canonical_name == CANON_SCI
+
+
+def test_department_suffix_keyanbu_matches():
+    """A department suffix such as 科研部 must still resolve to canonical."""
+    r = normalize_publisher("示例云谷数字技术研究院科研部", "任意来源")
+    assert r.canonical_name == CANON_CLOUD
+    assert r.publisher_unverified is False
+
+
+def test_loader_tolerates_missing_file():
+    """A missing dictionary file must NOT crash; it yields an empty lookup."""
+    d = load_alias_dict("no_such_file_anywhere.yaml")
+    assert d["lookup"] == {}
+
+
+def test_fallback_when_dictionary_empty(monkeypatch):
+    """With an empty dictionary normalize_publisher safely falls back."""
+    from intel_normalize import publishers as _p
+    monkeypatch.setattr(_p, "_DICT", {"lookup": {}})
+    r = _p.normalize_publisher("示例市科创局", "回退来源")
+    assert r.canonical_name == "回退来源"
+    assert r.publisher_unverified is True
+
+
+def test_substring_match_is_deterministic():
+    """Repeated calls with the same input return the same canonical."""
+    outs = {normalize_publisher("据示例市科创局消息", "x").canonical_name for _ in range(5)}
+    assert len(outs) == 1

@@ -28,7 +28,8 @@ _ALIAS_PATH = Path(__file__).with_name("resources") / "publisher_aliases.yaml"
 _DEPT_SUFFIXES = (
     "办公室", "综合处", "综合办公室", "宣传部", "新闻中心",
     "信息中心", "政务公开办公室", "政务公开办", "政策法规处",
-    "发展规划处", "运行管理处",
+    "发展规划处", "运行管理处", "秘书处", "科研部", "数据资源部",
+    "信息处", "资源部", "部", "处",
 )
 
 
@@ -57,10 +58,19 @@ def _clean_display(text: str) -> str:
 
 
 def load_alias_dict(path: Optional[Path] = None) -> dict:
-    """Load a YAML alias dictionary into a normalized lookup map."""
+    """Load a YAML alias dictionary into a normalized lookup map.
+
+    Robustness: a missing or malformed dictionary file must NOT crash the
+    caller. On any load error an empty lookup is returned, so
+    normalize_publisher degrades gracefully to the source fallback with
+    publisher_unverified=True instead of raising.
+    """
     p = path or _ALIAS_PATH
-    with open(p, "r", encoding="utf-8") as fh:
-        data = yaml.safe_load(fh) or {}
+    try:
+        with open(p, "r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+    except (OSError, yaml.YAMLError):
+        return {"lookup": {}, "canonicals": []}
     entries = data.get("publishers", data) or {}
     lookup = {}
     canonicals = []
@@ -100,25 +110,30 @@ def _match(name: str, lookup: Mapping[str, str]) -> Optional[str]:
     for base in _strip_dept(name):
         if base in lookup:
             return lookup[base]
+    # Last resort: longest alias wholly contained in the written form (e.g.
+    # "据示例市科创局消息"). Deterministic: longest match wins; ties are
+    # resolved by canonical name so the result is stable across runs.
     best = None
     best_len = 0
     for alias, canonical in lookup.items():
-        if alias and alias in name and len(alias) > best_len:
-            best = canonical
-            best_len = len(alias)
+        if alias and alias in name:
+            if len(alias) > best_len or (len(alias) == best_len and best is not None and canonical < best):
+                best = canonical
+                best_len = len(alias)
     return best
 
 
-def normalize_publisher(raw, source=None, aliases=None) -> PublisherResult:
+def normalize_publisher(raw, source=None) -> PublisherResult:
     """Normalize a publisher name.
+
+    Public signature is (raw, source), matching the specification.
 
     raw: name as written (may include a department suffix).
     source: source/publication name to fall back to on a miss.
-    aliases: optional preloaded alias dict (from load_alias_dict).
 
     Returns PublisherResult(canonical_name, publisher_unverified, matched_alias).
     """
-    lookup = (aliases or _DICT)["lookup"]
+    lookup = _DICT["lookup"]
     raw_norm = _norm(raw)
     canonical = _match(raw_norm, lookup)
     if canonical is not None:

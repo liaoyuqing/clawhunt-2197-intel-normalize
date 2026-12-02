@@ -24,7 +24,7 @@ python -m pip install -r requirements.txt
 python -m pytest -q
 ```
 
-预期输出末行：`118 passed in ~1s`（见 `docs/checks/pytest-all.log`）。
+预期输出末行：`122 passed in ~1s`（见 `docs/checks/pytest-all.log`）。
 
 ## 目录结构
 
@@ -69,11 +69,11 @@ docs/checks/                     # 真实测试日志
 
 | 工单要点 | 证据文件:行号 | 测试用例 | 判定依据 |
 | --- | --- | --- | --- |
-| ≥40 条日期用例 | `tests/test_dates.py:12-66`（CASES 共 45 条） | `test_case_count_is_at_least_40` | `docs/checks/ac1-dates.log` → `97 passed`；`docs/checks/ac-cases.log` → `AC1 summary: 45/45 date cases passed` |
+| ≥40 条日期用例 | `tests/test_dates.py:12-66`（CASES 共 45 条） | `test_case_count_is_at_least_40` | `docs/checks/ac1-dates.log` → `99 passed`；`docs/checks/ac-cases.log` → `AC1 summary: 45/45 date cases passed` |
 | 含中文数字 | `tests/test_dates.py:25-32`（B01–B08） | `test_normalize_date_cases[B01..B08]` | 同上，逐条 PASS |
 | 含缺年份 | `tests/test_dates.py:34-45`（C01–C08、D01–D03） | `test_normalize_date_cases[C..D..]` | 同上，逐条 PASS |
 | 含跨年 | `tests/test_dates.py:35,36,39,41,44,45`（C02/C03/C06/C08/D02/D03 回退一年） | `test_normalize_date_cases[C02,C03,C06,C08,D02,D03]` | 同上，逐条 PASS |
-| 全部正确（pytest） | `docs/checks/ac1-dates.log` | 全部 `test_dates.py` | 末行 `97 passed in ~0.3s` |
+| 全部正确（pytest） | `docs/checks/ac1-dates.log` | 全部 `test_dates.py` | 末行 `99 passed in ~0.3s` |
 
 ### AC2 — 缺年份推断不会得到晚于抓取日期的日期（属性测试）
 
@@ -93,9 +93,9 @@ docs/checks/                     # 真实测试日志
 
 | 交付物 | 证据文件:行号 | 用例/说明 | 判定依据 |
 | --- | --- | --- | --- |
-| 两个纯函数 | `intel_normalize/dates.py:1`、`intel_normalize/publishers.py:1` | `normalize_date` / `normalize_publisher` | `docs/checks/pytest-all.log` → `118 passed` |
+| 两个纯函数 | `intel_normalize/dates.py:1`、`intel_normalize/publishers.py:1` | `normalize_date` / `normalize_publisher` | `docs/checks/pytest-all.log` → `125 passed` |
 | YAML 别名字典示例 | `intel_normalize/resources/publisher_aliases.yaml:1-37` | 6 个虚构标准名及别名 | 目录结构/文件存在 |
-| ≥15 条机构用例 | `tests/test_publishers.py:18-34`（P01–P15） | `test_alias_hit[P01..P15]` | `docs/checks/publishers.log` → `19 passed`；`ac-cases.log` → `PUB summary: 15/15 publisher cases passed` |
+| ≥15 条机构用例 | `tests/test_publishers.py:18-34`（P01–P15） | `test_alias_hit[P01..P15]` | `docs/checks/publishers.log` → `24 passed`；`ac-cases.log` → `PUB summary: 15/15 publisher cases passed` |
 | README | 本文件 | 运行与测试方法 | — |
 
 ## 逐条复跑命令与期望输出
@@ -103,7 +103,7 @@ docs/checks/                     # 真实测试日志
 ```
 # AC1：45 条日期用例
 python -m pytest tests/test_dates.py -q
-# 期望末行：97 passed
+# 期望末行：99 passed
 
 # AC2：属性测试（Hypothesis）
 python -m pytest tests/test_dates_property.py -q
@@ -119,7 +119,7 @@ python -m pytest tests/test_publishers.py -q
 
 # 全部测试
 python -m pytest -q
-# 期望末行：118 passed
+# 期望末行：125 passed
 
 # 机器可读 AC 矩阵
 python scripts/ac_matrix.py
@@ -135,6 +135,14 @@ python scripts/reverse_control.py
 ## 反向对照（证明测试非空跑）
 
 `scripts/reverse_control.py` 故意用错误期望断言（错误的推断年份、用抓取日期冒充缺失日期、错误的机构标准名），三项均真实抛出 `AssertionError`，输出 `reverse-control: 3/3 checks confirmed`（见 `docs/checks/reverse-control.log`）。
+
+## 健壮性说明
+
+- `normalize_date` 的 meta/URL 分支使用 `allow_md=False` 与全 `Y-M-D` 正则：meta 只接受绝对时间戳、URL 只接受完整年月日，二者**不参与**缺年份推断，从而保证所有缺年份推断只发生在正文且严格以 `fetched_at` 为上限（AC2）。
+
+- `load_alias_dict` 对字典文件缺失/格式错误做 `try/except (OSError, yaml.YAMLError)`，异常时返回空 lookup，`normalize_publisher` 安全回退到来源名并置 `publisher_unverified=True`，不会在 import 期崩溃。
+- 部门后缀表覆盖 办公室/综合处/秘书处/科研部/数据资源部/信息处 等，剥离后缀后仍可命中标准名。
+- 最长包含匹配按「最长优先、同长按标准名字典序」确定，结果可复现。
 
 ## 未覆盖说明
 

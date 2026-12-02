@@ -134,7 +134,13 @@ def _resolve_missing_year(month: int, day: int, fetched: Optional[date]) -> Opti
     return _try_date(fetched.year - 1, month, day)
 
 
-def _extract_body(raw: Optional[str], fetched: Optional[date]):
+def _extract_body(raw: Optional[str], fetched: Optional[date], allow_md: bool = True):
+    """Extract a date from text.
+
+    allow_md controls whether a bare month-day (which requires year inference
+    from fetched_at) is permitted. Metadata/URL paths pass allow_md=False so
+    they only accept an explicit, absolute date and never rely on inference.
+    """
     if not raw or not isinstance(raw, str):
         return None, None
     m = _RE_NUM_FULL.search(raw)
@@ -150,19 +156,20 @@ def _extract_body(raw: Optional[str], fetched: Optional[date]):
             d = None
         if d is not None:
             return d, CONF_BODY_FULL
-    m = _RE_NUM_MD.search(raw)
-    if m:
-        d = _resolve_missing_year(int(m.group(1)), int(m.group(2)), fetched)
-        if d is not None:
-            return d, CONF_BODY_INFERRED
-    m = _RE_CN_MD.search(raw)
-    if m:
-        try:
-            d = _resolve_missing_year(_cn_num(m.group(1)), _cn_num(m.group(2)), fetched)
-        except ValueError:
-            d = None
-        if d is not None:
-            return d, CONF_BODY_INFERRED
+    if allow_md:
+        m = _RE_NUM_MD.search(raw)
+        if m:
+            d = _resolve_missing_year(int(m.group(1)), int(m.group(2)), fetched)
+            if d is not None:
+                return d, CONF_BODY_INFERRED
+        m = _RE_CN_MD.search(raw)
+        if m:
+            try:
+                d = _resolve_missing_year(_cn_num(m.group(1)), _cn_num(m.group(2)), fetched)
+            except ValueError:
+                d = None
+            if d is not None:
+                return d, CONF_BODY_INFERRED
     return None, None
 
 
@@ -174,9 +181,10 @@ def _extract_meta(page_meta: Optional[Mapping], fetched: Optional[date]):
         if not raw_value or not isinstance(raw_value, str):
             continue
         value = raw_value.strip()
-        d, conf = _extract_body(value, fetched)
+        # Meta values are absolute timestamps: do NOT infer a year (allow_md=False).
+        d, conf = _extract_body(value, fetched, allow_md=False)
         if d is not None:
-            return d, (CONF_META_FULL if conf == CONF_BODY_FULL else CONF_META_INFERRED)
+            return d, CONF_META_FULL
         try:
             dt = parsedate_to_datetime(value)
             if dt is not None:
