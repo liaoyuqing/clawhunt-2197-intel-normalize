@@ -93,7 +93,7 @@ docs/checks/                     # 真实测试日志
 
 | 交付物 | 证据文件:行号 | 用例/说明 | 判定依据 |
 | --- | --- | --- | --- |
-| 两个纯函数 | `intel_normalize/dates.py:1`、`intel_normalize/publishers.py:1` | `normalize_date` / `normalize_publisher` | `docs/checks/pytest-all.log` → `145 passed` |
+| 两个纯函数 | `intel_normalize/dates.py:1`、`intel_normalize/publishers.py:1` | `normalize_date` / `normalize_publisher` | `docs/checks/pytest-all.log` → `147 passed` |
 | YAML 别名字典示例 | `intel_normalize/resources/publisher_aliases.yaml:1-37` | 6 个虚构标准名及别名 | 目录结构/文件存在 |
 | ≥15 条机构用例 | `tests/test_publishers.py:21-37`（HIT_CASES 15 组 P01–P15） | `test_alias_hit[P01..P15]` | `docs/checks/publishers.log` → `36 passed`；`ac-cases.log` → `PUB summary: 15/15 publisher cases passed` |
 | README | 本文件 | 运行与测试方法 | — |
