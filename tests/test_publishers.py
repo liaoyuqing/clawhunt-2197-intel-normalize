@@ -102,20 +102,42 @@ def test_loader_raises_on_malformed_file(tmp_path):
         load_alias_dict(str(bad))
 
 
-def test_alias_dict_loaded_once(monkeypatch):
-    """get_alias_dict must load at most once (module-level cache + lock)."""
+def test_alias_dict_is_readonly_and_shared():
+    """The default lookup is built once as an immutable shared mapping."""
+    import types
     from intel_normalize import publishers as _p
-    calls = {"n": 0}
-    real = _p.load_alias_dict
-    def counting(*a, **k):
-        calls["n"] += 1
-        return real(*a, **k)
-    monkeypatch.setattr(_p, "_CACHE", None)
-    monkeypatch.setattr(_p, "load_alias_dict", counting)
-    d1 = _p.get_alias_dict()
-    d2 = _p.get_alias_dict()
-    assert d1 is d2
-    assert calls["n"] == 1
+    d = _p.get_alias_dict()
+    assert d is _p.get_alias_dict()          # same object every time
+    assert isinstance(d, types.MappingProxyType)  # read-only
+    with pytest.raises(TypeError):
+        d["示例市科创局"] = "x"
+
+
+def test_normalize_publisher_is_pure():
+    """Same inputs -> same output every call (no hidden mutation/caching)."""
+    r1 = normalize_publisher("示例市科创局", "任意来源")
+    r2 = normalize_publisher("示例市科创局", "任意来源")
+    assert r1 == r2
+    assert r1.canonical_name == CANON_SCI
+
+
+def test_custom_alias_lookup_used_without_reading_file():
+    """An injected alias_lookup is used instead of the on-disk dictionary."""
+    custom = {"某自定义局": "某标准名"}
+    r = normalize_publisher("某自定义局", "任意来源", alias_lookup=custom)
+    assert r.canonical_name == "某标准名"
+    assert r.publisher_unverified is False
+    assert r.matched_alias == "某标准名"
+    # unknown name against the custom map falls back to source
+    r2 = normalize_publisher("库中不存在", "来源乙", alias_lookup=custom)
+    assert r2.canonical_name == "来源乙" and r2.publisher_unverified is True
+
+
+def test_alias_lookup_injection_overrides_default():
+    """Injected lookup wins even when the default would also match."""
+    custom = {"示例市科创局": "注入标准名"}
+    r = normalize_publisher("示例市科创局", "x", alias_lookup=custom)
+    assert r.canonical_name == "注入标准名"
 
 
 def test_substring_match_is_deterministic():

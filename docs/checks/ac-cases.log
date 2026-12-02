@@ -37,6 +37,7 @@ AC1|F01|raw=''|fetched=2026-01-01|expect=2024-03-15|actual=2024-03-15|source=url
 AC1|F02|raw=''|fetched=2026-01-01|expect=2021-07-09|actual=2021-07-09|source=url|PASS
 AC1|F03|raw=''|fetched=2026-01-01|expect=2023-12-31|actual=2023-12-31|source=url|PASS
 AC1|F04|raw=''|fetched=2026-01-01|expect=2020-01-02|actual=2020-01-02|source=url|PASS
+AC1|F05|raw=''|fetched=2026-12-01|expect=2026-11-03|actual=2026-11-03|source=url|PASS
 AC1|G01|raw='no date here'|fetched=2026-11-10|expect=None|actual=None|source=none|PASS
 AC1|G02|raw=''|fetched=2026-11-10|expect=None|actual=None|source=none|PASS
 AC1|G03|raw='仅有无年份的页码 第 3 页'|fetched=2026-11-10|expect=None|actual=None|source=none|PASS
@@ -44,7 +45,7 @@ AC1|G04|raw=None|fetched=None|expect=None|actual=None|source=none|PASS
 AC1|H01|raw='2026-05-05'|fetched=2026-06-01|expect=2026-05-05|actual=2026-05-05|source=body|PASS
 AC1|H02|raw='no date'|fetched=2026-06-01|expect=2020-01-01|actual=2020-01-01|source=meta|PASS
 AC1|H03|raw=''|fetched=2026-06-01|expect=2019-01-01|actual=2019-01-01|source=meta|PASS
-# AC1 summary: 45/45 date cases passed
+# AC1 summary: 46/46 date cases passed
 # Publisher case matrix (deliverable: >=15 cases)
 PUB|P01|raw='示例市科创局'|expect=示例市科技创新局（虚构）|actual=示例市科技创新局（虚构）|unverified=False|PASS
 PUB|P02|raw='示例市科技创新局'|expect=示例市科技创新局（虚构）|actual=示例市科技创新局（虚构）|unverified=False|PASS

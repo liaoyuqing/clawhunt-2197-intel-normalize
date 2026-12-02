@@ -1,6 +1,6 @@
 """Publisher-name normalization against a YAML alias dictionary.
 
-normalize_publisher(raw, source) -> PublisherResult
+normalize_publisher(raw, source, alias_lookup=None) -> PublisherResult
 
 The YAML dictionary maps many written forms (short name, full name, name
 with a department suffix) to one canonical name. The canonical name itself is
@@ -8,9 +8,12 @@ also a self-match alias. On a hit the canonical name is returned with
 publisher_unverified=False. On a miss the function falls back to the supplied
 source name and marks publisher_unverified=True.
 
-The dictionary is loaded lazily on first use and cached at module level under
-a threading.Lock (thread-safe). A missing or malformed dictionary file raises
-a clear RuntimeError rather than being silently swallowed.
+The dictionary is loaded once at import time into a read-only mapping
+(types.MappingProxyType), so normalize_publisher has no filesystem or cache
+mutation side effect on first call: it reads a fixed, immutable lookup. The
+alias_lookup argument lets callers inject their own mapping instead of the
+default, which keeps the function pure and testable. A missing or malformed
+dictionary file raises a clear AliasDictError rather than being swallowed.
 
 All example names are fictional. This module is a pure library.
 """
@@ -18,7 +21,7 @@ All example names are fictional. This module is a pure library.
 from __future__ import annotations
 
 import re
-import threading
+import types
 import unicodedata
 from pathlib import Path
 from typing import Mapping, NamedTuple, Optional
@@ -103,18 +106,14 @@ def load_alias_dict(path: Optional[Path] = None) -> dict:
     return {"lookup": lookup, "canonicals": canonicals}
 
 
-_CACHE: Optional[dict] = None
-_CACHE_LOCK = threading.Lock()
+# Immutable default lookup built once at import; normalize_publisher reads this
+# read-only mapping (no per-call I/O, no cache mutation, pure function).
+_ALIASES = types.MappingProxyType(load_alias_dict()["lookup"])
 
 
-def get_alias_dict() -> dict:
-    """Return the cached alias dictionary, loading it once (thread-safe)."""
-    global _CACHE
-    if _CACHE is None:
-        with _CACHE_LOCK:
-            if _CACHE is None:
-                _CACHE = load_alias_dict()
-    return _CACHE
+def get_alias_dict() -> Mapping[str, str]:
+    """Return the shared read-only default alias lookup."""
+    return _ALIASES
 
 
 def _strip_dept(name: str):
@@ -145,17 +144,20 @@ def _match(name: str, lookup: Mapping[str, str]) -> Optional[str]:
     return best
 
 
-def normalize_publisher(raw, source=None) -> PublisherResult:
+def normalize_publisher(raw, source=None, alias_lookup=None) -> PublisherResult:
     """Normalize a publisher name.
 
-    Public signature is (raw, source), matching the specification.
+    Public signature is (raw, source, alias_lookup); the first two match the
+    specification. alias_lookup defaults to the read-only module lookup.
 
     raw: name as written (may include a department suffix).
     source: source/publication name to fall back to on a miss.
+    alias_lookup: optional injected mapping; when given it is used instead of
+        the default and no dictionary file is read.
 
     Returns PublisherResult(canonical_name, publisher_unverified, matched_alias).
     """
-    lookup = get_alias_dict()["lookup"]
+    lookup = _ALIASES if alias_lookup is None else alias_lookup
     raw_norm = _norm(raw)
     canonical = _match(raw_norm, lookup)
     if canonical is not None:

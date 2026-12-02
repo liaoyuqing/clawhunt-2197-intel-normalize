@@ -54,6 +54,7 @@ CASES = [
     ("F02", "", {"url": "https://portal.example.test/2021/07/09/x"}, "2026-01-01", date(2021, 7, 9), "url"),
     ("F03", "", {"url": "https://portal.example.test/2023/12/31/a"}, "2026-01-01", date(2023, 12, 31), "url"),
     ("F04", "", {"canonical_url": "https://portal.example.test/2020/01/02/y"}, "2026-01-01", date(2020, 1, 2), "url"),
+    ("F05", "", {"canonical_url": "https://portal.example.test/2026/11/03"}, "2026-12-01", date(2026, 11, 3), "url"),
     # G. missing -> need_manual_date (never crawl date)
     ("G01", "no date here", {}, "2026-11-10", None, "none"),
     ("G02", "", {}, "2026-11-10", None, "none"),
